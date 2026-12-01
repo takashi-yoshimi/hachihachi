@@ -47,7 +47,7 @@ input{font:inherit;padding:6px;width:60%;background:var(--bg);color:var(--tx);bo
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import{getAuth,signInAnonymously}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import{getDatabase,ref,set,onValue,onDisconnect,remove}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import{getDatabase,ref,set,onValue,onDisconnect,remove,get}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 const FB=window.FBCFG||{};
 (async()=>{
 const MN=['松','梅','桜','藤','菖','牡','萩','芒','菊','紅','柳','桐'],LY=['HNKK','TNKK','HNKK','TNKK','TNKK','TNKK','TNKK','HTKK','TNKK','TNKK','HTNK','HKKK'],PT={H:20,T:10,N:5,K:1},TL={H:'光',T:'タネ',N:'短',K:'カス'};
@@ -69,8 +69,11 @@ const fa=initializeApp(FB),au=getAuth(fa),fdb=getDatabase(fa);
 await signInAnonymously(au);
 const me=au.currentUser.uid,R=p=>ref(fdb,'rooms/'+room+'/'+p);
 set(R('n/'+me),myName.slice(0,30));
-let S=null,C=[],names={},pending=null;const APPV=20;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
+let S=null,C=[],names={},pending=null;const APPV=21;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
 if(mySeed!=null){const rf=R('seeds/'+me);set(rf,mySeed);onDisconnect(rf).remove()}
+const keep=new URLSearchParams(location.search).get('keep')=='1';
+try{const os=await get(R('online'));if(!os.exists()&&!keep){await remove(R('s'));await remove(R('c'))}}catch(e){}
+const onf=R('online/'+me+'_'+Math.random().toString(36).slice(2,8));try{await set(onf,true);onDisconnect(onf).remove()}catch(e){}
 const D=()=>({ph:'lobby',slots:[null,null,null,null,null,null],seats:[],bal:{},round:0,log:[],tax:0});
 const nm=u=>names[u]||'だれか';
 function load(){draw()}
