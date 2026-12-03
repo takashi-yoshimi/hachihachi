@@ -69,8 +69,10 @@ const fa=initializeApp(FB),au=getAuth(fa),fdb=getDatabase(fa);
 await signInAnonymously(au);
 const me=au.currentUser.uid,R=p=>ref(fdb,'rooms/'+room+'/'+p);
 set(R('n/'+me),myName.slice(0,30));
-let S=null,C=[],names={},pending=null;const APPV=21;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
+let S=null,C=[],names={},pending=null;const APPV=22;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
 if(mySeed!=null){const rf=R('seeds/'+me);set(rf,mySeed);onDisconnect(rf).remove()}
+const liveSeeds=()=>Object.keys(seeds).filter(u=>Object.keys(online).some(k=>k.startsWith(u+'_'))).sort();
+const seedInfo=()=>mySeed!=null?'URLで指定('+mySeed+')':liveSeeds().length?'接続中の他の人が指定('+seeds[liveSeeds()[0]]+')':'自動(開始のたびに乱数)';
 const keep=new URLSearchParams(location.search).get('keep')=='1';
 try{const os=await get(R('online'));if(!os.exists()&&!keep){await remove(R('s'));await remove(R('c'))}}catch(e){}
 const onf=R('online/'+me+'_'+Math.random().toString(36).slice(2,8));try{await set(onf,true);onDisconnect(onf).remove()}catch(e){}
@@ -179,7 +181,7 @@ const seat=q=>{const s=(q+my-4+12)%6,u=sl[s];
 if(!u)return `<div class="seat">${ph=='lobby'&&!inS?`<button data-a="sit" data-s="${s}">着席</button>`:'<span style="opacity:.5">空席</span>'}</div>`;
 return box(u)};
 let F='';
-if(ph=='lobby'){F=`<div class="msg">着席して、2人以上そろったら「開始」を押してください</div><button data-a="start"${sl.filter(Boolean).length<2||!inS?' disabled':''}>開始</button>`}
+if(ph=='lobby'){F=`<div class="msg">着席して、2人以上そろったら「開始」を押してください</div><button data-a="start"${sl.filter(Boolean).length<2||!inS?' disabled':''}>開始</button><div style="opacity:.7;font-size:12px;margin-top:4px">seed: ${seedInfo()}</div>`}
 else if(ph=='oya'){F=`<div class="msg">親決め</div><div class="row">${S.seats.map(u=>`<div style="text-align:center">${img(S.oya[u])}<div>${esc(nm(u))}${u==dealer?'<span class="oyam">親</span>':''}</div></div>`).join('')}</div><button data-a="deal">配札する</button>`}
 else if(ph=='end'){F=`<div class="msg">ゲーム終了(12局)</div><table class="rs"><tr><th>名前</th><th>残額</th><th>勝ち分(端数切り上げ)</th></tr>${S.seats.map(u=>{const d=Math.ceil(((S.bal[u]||0)-60)/12);return `<tr><td>${esc(nm(u))}</td><td>${fm(S.bal[u]||0)}</td><td>${d>0?'+':''}${d}貫</td></tr>`}).join('')}</table><button data-a="newgame">新しいゲーム</button>`}
 else{let m='';
@@ -215,7 +217,7 @@ if(ph=='play'&&p&&p.st=='collect'&&myTurn&&colId!=p.id){colId=p.id;colAt=Date.no
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!S)return;const a=b.dataset.a,c=+b.dataset.c;
 if(a=='sit')mut(n=>{if(!n.slots.includes(me))n.slots[+b.dataset.s]=me});
 if(a=='leave')mut(n=>{n.slots=n.slots.map(u=>u==me?null:u)});
-if(a=='start'){const ks=Object.keys(seeds).sort(),sd=mySeed!=null?mySeed:ks.length?seeds[ks[0]]:Math.random()*1e9|0;mut(n=>{n.seed=sd;n.seats=[5,4,3,2,1,0].map(i=>n.slots[i]).filter(Boolean);if(n.seats.length<2)return;n.bal={};n.seats.forEach(u=>n.bal[u]=60);n.round=0;n.tax=0;n.log=[];
+if(a=='start'){const ks=liveSeeds(),sd=mySeed!=null?mySeed:ks.length?seeds[ks[0]]:Math.random()*1e9|0;mut(n=>{n.seed=sd;n.seats=[5,4,3,2,1,0].map(i=>n.slots[i]).filter(Boolean);if(n.seats.length<2)return;n.bal={};n.seats.forEach(u=>n.bal[u]=60);n.round=0;n.tax=0;n.log=[];
 let cd=n.seats.map((_,i)=>i),dr={},tt=0;while(cd.length>1){const d=sh(ALL,K(n,tt++));dr={};n.seats.forEach((u,i)=>dr[u]=d[i]);const v=cd.map(i=>pt(dr[n.seats[i]])),m=Math.max(...v);cd=cd.filter((_,k)=>v[k]==m)}
 n.oya=dr;n.dealer=cd[0];n.ph='oya';n.log.push('seed: '+sd)})}
 if(a=='deal')mut(n=>nr(n,n.dealer));
@@ -241,6 +243,7 @@ onValue(R('s'),s=>{S=s.exists()?JSON.parse(s.val()):D();if(!S.slots)S.slots=[nul
 onValue(R('c'),s=>{C=s.exists()?JSON.parse(s.val()):[];if(S)draw()});
 onValue(R('n'),s=>{names=s.val()||{};if(S)draw()});
 onValue(R('v'),s=>{vers=s.val()||{};if(S)draw()});
-onValue(R('seeds'),s=>{seeds=s.val()||{}});
+onValue(R('seeds'),s=>{seeds=s.val()||{};if(S)draw()});
+onValue(R('online'),s=>{online=s.val()||{};if(S)draw()});
 })();
 </script></body></html>
