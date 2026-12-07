@@ -69,7 +69,7 @@ const fa=initializeApp(FB),au=getAuth(fa),fdb=getDatabase(fa);
 await signInAnonymously(au);
 const me=au.currentUser.uid,R=p=>ref(fdb,'rooms/'+room+'/'+p);
 set(R('n/'+me),myName.slice(0,30));
-let S=null,C=[],names={},pending=null;const APPV=22;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
+let S=null,C=[],names={},pending=null;const APPV=23;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
 if(mySeed!=null){const rf=R('seeds/'+me);set(rf,mySeed);onDisconnect(rf).remove()}
 const liveSeeds=()=>Object.keys(seeds).filter(u=>Object.keys(online).some(k=>k.startsWith(u+'_'))).sort();
 const seedInfo=()=>mySeed!=null?'URLで指定('+mySeed+')':liveSeeds().length?'接続中の他の人が指定('+seeds[liveSeeds()[0]]+')':'自動(開始のたびに乱数)';
@@ -101,7 +101,7 @@ let up=[...new Set(L.flatMap(x=>x.up))],dn=[...new Set(L.flatMap(x=>x.dn))].filt
 const mid=K.length==6&&ty(O[0])=='H';
 return{up,dn,mid,ctr:mid?O[0]:null}}
 function nr(n,di){let d,f,c,t=0;do{d=sh(ALL,K(n,(n.round+1)*100+t++));f=d.splice(0,6);c={};f.forEach(x=>c[x>>2]=(c[x>>2]||0)+1)}while(Object.values(c).some(v=>v==4));
-n.hands={};n.seats.forEach(u=>n.hands[u]=d.splice(0,7));n.field=f;n.deck=d;n.dealer=di;n.ord=n.seats.map((_,i)=>n.seats[(di+i)%n.seats.length]);n.dc=0;n.go=[];n.pot=0;n.cap={};n.ph='decl';n.round++;n.res=null;n.oya=null;n.pend=null;n.chg={};n.hy={};n.rev={};n.h0={};n.dk=null;n.dkq=null;n.cmp={};n.hd={};n.bo={};n.inq=null;n.log.push('第'+n.round+'局 親:'+T(n.ord[0]))}
+n.hands={};n.seats.forEach(u=>n.hands[u]=d.splice(0,7));n.field=f;n.deck=d;n.dealer=di;n.ord=n.seats.map((_,i)=>n.seats[(di+i)%n.seats.length]);n.dc=0;n.go=[];n.pot=0;n.cap={};n.ph='decl';n.round++;n.res=null;n.oya=null;n.pend=null;n.chg={};n.hy={};n.rev={};n.h0={};n.dk=null;n.dkq=null;n.cmp={};n.hd={};n.bo={};n.inq=null;n.tie=null;n.log.push('第'+n.round+'局 親:'+T(n.ord[0]))}
 function fin(n){n.bo={};for(let i=n.dc;i<n.ord.length;i++){const u=n.ord[i],y=yaku(n.hands[u]),k=y.reduce((q,x)=>q+x[1],0);if(k){n.bo[u]=k;n.log.push(T(u)+' 手役 '+hyEntries(y,n.hands[u],[],false,false).map(x=>x.txt).join(' + ')+' を行く人が買い取り')}n.deck.push(...n.hands[u]);n.hands[u]=[]}n.dc=n.ord.length;n.deck=sh(n.deck,K(n,n.round*100+90));
 if(n.go.length<2){const w=n.go[0];if(w)ad(n,w,n.pot,'pot');n.pot=0;n.ph='res';n.res={none:1,w:w||null};n.nd=w?n.seats.indexOf(w):n.dealer;return}
 n.hy={};n.rev={};n.h0={};n.go.forEach(a=>{n.h0[a]=n.hands[a].slice();const y=yaku(n.hands[a]),k=y.reduce((s,x)=>s+x[1],0);if(k){n.hy[a]=y;n.rev[a]=layout(n.hands[a]);n.log.push(T(a)+' 手役 '+y.map(x=>x[0]).join('+')+' '+k+'貫')}});n.ph='play';n.tp=0}
@@ -126,7 +126,10 @@ function settle(n){const p={};n.go.forEach(u=>p[u]=(n.cap[u]||[]).reduce((s,c)=>
 if(n.go.length==2){const[a,b]=n.go,d=Math.abs(p[a]-p[b])*2;if(d){ad(n,w,d,'pt');ad(n,w==a?b:a,-d,'pt')}}
 else{rev=Math.min(...n.go.map(u=>p[u]))<=25?-1:1;if(rev<0)w=n.go.reduce((a,b)=>p[b]<p[a]?b:a);n.go.forEach(u=>ad(n,u,rev*(p[u]-88)*2,'pt'))}
 hyPay(n,p,w,true);buyPay(n);
-ad(n,w,n.pot,'pot');ad(n,w,-1,'tax');n.tax=(n.tax||0)+1;n.pot=0;n.ph='res';n.res={p,w,rev:rev<0};n.nd=n.seats.indexOf(w)}
+const best=rev<0?Math.min(...n.go.map(u=>p[u])):Math.max(...n.go.map(u=>p[u])),ws=n.go.filter(u=>p[u]==best);
+if(ws.length>1){ws.forEach(u=>ad(n,u,n.pot/ws.length,'pot'));n.pot=0;n.tie={us:ws,nd:null,tx:null,done:false};n.nd=n.seats.indexOf(ws[0])}
+else{ad(n,w,n.pot,'pot');ad(n,w,-1,'tax');n.tax=(n.tax||0)+1;n.pot=0;n.nd=n.seats.indexOf(w)}
+n.ph='res';n.res={p,w,ws,rev:rev<0}}
 const dec=go=>mut(n=>{const u=n.ord[n.dc];if(go)n.go.push(u);else{const f=24*(n.dc+1);ad(n,u,-f,'fee');n.pot+=f;n.deck.push(...n.hands[u]);n.hands[u]=[]}
 n.log.push(T(u)+(go?' 行く':' 降りる'));n.inq=null;n.dc++;if(n.go.length==3||n.dc>=n.ord.length)fin(n)});
 
@@ -158,7 +161,7 @@ if(!(ph=='play'&&myTurn&&!p))selH=null;
 const mt=selH!=null?S.field.filter(f=>f>>2==selH>>2):[],so=a=>a.slice().sort((x,y)=>x-y),ORD=['一人目','二人目','三人目'];
 const bk=x=>`<div class="cd bk ${x||''}"></div>`;
 const hrow=u=>{const hd=(S.hands&&S.hands[u])||[];if(!hd.length)return '';
-if(u==me){const can=ph=='play'&&myTurn&&!p&&!S.dkq;const ru=new Set(((S.rev&&S.rev[me])||{}).up||[]);return `<div class="hand">${so(hd).map(c=>{const has=can&&S.field.some(f=>f>>2==c>>2),im=img(c,c===selH?'sel':has?'hl':'',can?` data-a="hand" data-c="${c}"`:'');return ru.has(c)?`<div class="rv m">${im}</div>`:im}).join('')}</div>`}
+if(u==me){const can=ph=='play'&&myTurn&&!p&&!S.dkq;const ru=new Set(((S.rev&&S.rev[me])||{}).up||[]),dnS=new Set(((S.rev&&S.rev[me])||{}).dn||[]),g1=so(hd.filter(c=>ru.has(c))).concat(so(hd.filter(c=>dnS.has(c)&&!ru.has(c)))),ordH=g1.concat(so(hd.filter(c=>!ru.has(c)&&!dnS.has(c)))),gl=g1.length;return `<div class="hand">${ordH.map((c,ix)=>{const has=can&&S.field.some(f=>f>>2==c>>2),im=img(c,c===selH?'sel':has?'hl':'',can?` data-a="hand" data-c="${c}"`:'');const cd=ru.has(c)?`<div class="rv m">${im}</div>`:im;return (ix==gl&&gl>0?'<div style="flex:0 0 10px"></div>':'')+cd}).join('')}</div>`}
 const rv=(S.rev&&S.rev[u])||{up:[],dn:[]},up=so(hd.filter(c=>rv.up.includes(c))),dn=hd.filter(c=>rv.dn.includes(c)),rest=hd.length-up.length-dn.length;
 const op=c=>img(c,'o'),ku=up.filter(c=>c!==rv.ctr),hf=Math.ceil(ku.length/2),dd=dn.map(()=>bk('o'+(S.hy&&S.hy[u]&&S.hy[u].some(x=>x[0]=='丹べ')?' sd':''))).join(''),ct=rv.mid&&hd.includes(rv.ctr)?(up.includes(rv.ctr)?op(rv.ctr):bk('o')):'';
 return `<div class="hand">${rv.mid?ku.slice(0,hf).map(op).join('')+ct+ku.slice(hf).map(op).join(''):up.map(op).join('')+dd}${Array.from({length:rest},()=>bk('o')).join('')}</div>`};
@@ -183,14 +186,15 @@ return box(u)};
 let F='';
 if(ph=='lobby'){F=`<div class="msg">着席して、2人以上そろったら「開始」を押してください</div><button data-a="start"${sl.filter(Boolean).length<2||!inS?' disabled':''}>開始</button><div style="opacity:.7;font-size:12px;margin-top:4px">seed: ${seedInfo()}</div>`}
 else if(ph=='oya'){F=`<div class="msg">親決め</div><div class="row">${S.seats.map(u=>`<div style="text-align:center">${img(S.oya[u])}<div>${esc(nm(u))}${u==dealer?'<span class="oyam">親</span>':''}</div></div>`).join('')}</div><button data-a="deal">配札する</button>`}
-else if(ph=='end'){F=`<div class="msg">ゲーム終了(12局)</div><table class="rs"><tr><th>名前</th><th>残額</th><th>勝ち分(端数切り上げ)</th></tr>${S.seats.map(u=>{const d=Math.ceil(((S.bal[u]||0)-60)/12);return `<tr><td>${esc(nm(u))}</td><td>${fm(S.bal[u]||0)}</td><td>${d>0?'+':''}${d}貫</td></tr>`}).join('')}</table><button data-a="newgame">新しいゲーム</button>`}
+else if(ph=='end'){F=`<div class="msg">ゲーム終了(${S.round}局)</div><table class="rs"><tr><th>名前</th><th>残額</th><th>勝ち分(端数切り上げ)</th></tr>${S.seats.map(u=>{const d=Math.ceil(((S.bal[u]||0)-60)/12);return `<tr><td>${esc(nm(u))}</td><td>${fm(S.bal[u]||0)}</td><td>${d>0?'+':''}${d}貫</td></tr>`}).join('')}</table><button data-a="newgame">新しいゲーム</button>`}
 else{let m='';
 if(ph=='decl')m=`宣言中: ${esc(nm(actor))}`;
 else if(ph=='play'){if(S.dkq)m=myTurn?`でき役 ${S.dkq.names.join('+')}(${S.dkq.k}貫)が成立しました <button data-a="dkend">終了</button><button data-a="dkcont">続行(${S.dkq.k-2}貫に減額)</button>`:`${esc(nm(actor))} さんができ役を成立させました`;else if(!myTurn)m=`${esc(nm(actor))} さんの番です`;
 else if(!p)m=selH==null?'手札を1枚選んでください':(mt.length?'マッチする場札を選んでください':'マッチする札がありません <button data-a="discard">捨てる</button><button data-a="cancel">キャンセル</button>');
 else if(p.st=='flip')m='山札をクリックしてめくってください';else if(p.st=='shown')m='めくった札をクリックしてください';else if(p.st=='pickd')m='どちらかを選んでください';else if(p.st=='collect')m=`<span id="cd">${DL}</span>秒後に自動で回収します <button data-a="collect">今すぐ回収</button>`}
 else if(ph=='res'){const r=S.res||{},ch=S.chg||{},fs=v=>{if(v==0)return '0';const a=Math.abs(v),b=a/12|0,t=a%12;return (v<0?'-':'+')+(b?b+'貫':'')+(t?t+'つ':'')},g=(u,k)=>(ch[u]&&ch[u][k])||0,cl=(u,ks)=>{const sm=ks.reduce((a,k)=>a+g(u,k),0),cm=[].concat(...ks.map(k=>(S.cmp&&S.cmp[u]&&S.cmp[u][k])||[]));return fs(sm)+(cm.length>1?'('+cm.map(fs).join('')+')':'')};
-m=(r.none?'参加者が足りず流れました':'<table class="rs"><tr><th>名前</th><th>点数</th><th>点数相当</th><th>手役</th><th>買取</th><th>でき役</th><th>降り賃・税金</th><th>合計</th><th>残額</th></tr>'+S.seats.map(u=>{const pp=r.p&&r.p[u],c=ch[u]||{},tot=Object.values(c).reduce((a,b)=>a+b,0);return `<tr${u===r.w?' class="w"':''}><td>${esc(nm(u))}</td><td>${pp!=null?pp+'点('+(pp>=88?'+':'')+(pp-88)+')':'-'}</td><td>${cl(u,['pt'])}</td><td>${cl(u,['hy'])}</td><td>${cl(u,['bo'])}</td><td>${cl(u,['dk'])}</td><td>${cl(u,['fee','pot','tax'])}</td><td>${fs(tot)}</td><td>${fm(S.bal[u])}</td></tr>`}).join('')+'</table>'+(r.dk?'<div>でき役で終了: '+r.dk+'</div>':'')+(r.rev?'<div>25点以下がいるため取り札の精算は逆転(勝者は、逆転後の点数相当が最高の人)</div>':''))+` <button data-a="next">${S.round>=12?'最終結果へ':'次の局へ'}</button>`}
+m=(r.none?'参加者が足りず流れました':'<table class="rs"><tr><th>名前</th><th>点数</th><th>点数相当</th><th>手役</th><th>買取</th><th>でき役</th><th>降り賃・税金</th><th>合計</th><th>残額</th></tr>'+S.seats.map(u=>{const pp=r.p&&r.p[u],c=ch[u]||{},tot=Object.values(c).reduce((a,b)=>a+b,0);return `<tr${(r.ws&&r.ws.length>1?r.ws.includes(u):u===r.w)?' class="w"':''}><td>${esc(nm(u))}</td><td>${pp!=null?pp+'点('+(pp>=88?'+':'')+(pp-88)+')':'-'}</td><td>${cl(u,['pt'])}</td><td>${cl(u,['hy'])}</td><td>${cl(u,['bo'])}</td><td>${cl(u,['dk'])}</td><td>${cl(u,['fee','pot','tax'])}</td><td>${fs(tot)}</td><td>${fm(S.bal[u])}</td></tr>`}).join('')+'</table>'+(r.dk?'<div>でき役で終了: '+r.dk+'</div>':'')+(r.rev?'<div>25点以下がいるため取り札の精算は逆転(勝者は、逆転後の点数相当が最高の人)</div>':''))+(()=>{const t=S.tie;let x='';if(t){x=t.done?`<div>同点のため、降り賃は等分しました。次の親: ${esc(nm(t.nd))} / 税金を払う人: ${esc(nm(t.tx))}</div>`:`<div>同点のため、降り賃は等分しました。${t.us.map(u=>esc(nm(u))).join('と')}で協議して、次の親と税金を払う人を選んでください。</div>`+(t.us.includes(me)?`<div>次の親: ${t.us.map(u=>`<button data-a="tiepick" data-r="nd" data-u="${u}">${esc(nm(u))}</button>`).join('')}${t.nd?' → '+esc(nm(t.nd)):''}</div><div>税金を払う人: ${t.us.map(u=>`<button data-a="tiepick" data-r="tx" data-u="${u}">${esc(nm(u))}</button>`).join('')}${t.tx?' → '+esc(nm(t.tx)):''}</div>`:'')}
+if(t&&!t.done)return x;return x+(S.round>=12?' <button data-a="next">最終結果へ</button>':S.round==6?' <button data-a="finish">半年で終了(最終結果へ)</button><button data-a="next">続行(一年=12局まで)</button>':' <button data-a="next">次の局へ</button>')})()}
 const cardH=f=>{let x='',a='';
 if(ph=='play'&&myTurn&&!p&&mt.includes(f)){x='hl';a=' data-a="fpick" data-c="'+f+'"'}
 if(p&&p.st=='pickd'&&myTurn&&p.cand.includes(f)){x='hl';a=' data-a="dpick" data-c="'+f+'"'}
@@ -233,8 +237,10 @@ if(a=='dkend')mut(n=>{const q=n.dkq;if(!q)return;endDk(n,q.u,q.k,q.names.join('+
 if(a=='dkcont')mut(n=>{const q=n.dkq;if(!q)return;n.dk={u:q.u,k1:q.k,names:q.names};n.dkq=null;n.log.push(T(q.u)+' 続行を選択');n.tp=(n.tp+1)%n.go.length});
 if(a=='pile')pileClick();
 if(a=='shown')shownClick();
-if(a=='next')mut(n=>{const w=n.seats[n.nd];if(n.round>=12){n.ph='end';return}const lv=n.lv||[];if(lv.length){n.slots=n.slots.map(u=>lv.includes(u)?null:u);n.seats=n.seats.filter(u=>!lv.includes(u));n.lv=[]}
+if(a=='next')mut(n=>{if(n.tie&&!n.tie.done)return;const w=n.seats[n.nd];if(n.round>=12){n.ph='end';return}const lv=n.lv||[];if(lv.length){n.slots=n.slots.map(u=>lv.includes(u)?null:u);n.seats=n.seats.filter(u=>!lv.includes(u));n.lv=[]}
 if(n.seats.length<2){n.ph='lobby';n.log.push('人数不足のため終了');return}nr(n,Math.max(0,n.seats.indexOf(w)))});
+if(a=='finish')mut(n=>{if(n.tie&&!n.tie.done)return;n.ph='end'});
+if(a=='tiepick'){const rr=b.dataset.r,uu=b.dataset.u;mut(n=>{const t=n.tie;if(!t||t.done||!t.us.includes(me)||!t.us.includes(uu))return;t[rr]=uu;if(t.nd&&t.tx){ad(n,t.tx,-1,'tax');n.tax=(n.tax||0)+1;n.nd=n.seats.indexOf(t.nd);t.done=true}})}
 if(a=='leave2'){mut(n=>{n.lv=(n.lv||[]).concat([me])});dec(false)}
 if(a=='rename'){const t=prompt('表示名を入力',names[me]||'');if(t&&t.trim()){try{localStorage.hhName=t.trim()}catch(e){}set(R('n/'+me),t.trim().slice(0,30))}}
 if(a=='newgame')mut(n=>{const sl=n.slots;Object.keys(n).forEach(k=>delete n[k]);Object.assign(n,D());n.slots=sl});
