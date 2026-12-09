@@ -69,7 +69,11 @@ const fa=initializeApp(FB),au=getAuth(fa),fdb=getDatabase(fa);
 await signInAnonymously(au);
 const me=au.currentUser.uid,R=p=>ref(fdb,'rooms/'+room+'/'+p);
 set(R('n/'+me),myName.slice(0,30));
-let S=null,C=[],names={},pending=null;const APPV=24;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={},onl=false,lastChg=Date.now(),lastStr='',spv={},abOnce=false;const idp=parseFloat(new URLSearchParams(location.search).get('idle')),IDLE=isNaN(idp)?90:Math.max(10,idp);const isOn=u=>Object.keys(online).some(k=>k.startsWith(u+'_'));set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
+let S=null,C=[],names={},pending=null;const APPV=25;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={},onl=false,lastChg=Date.now(),lastStr='',spv={},abOnce=false;const idp=parseFloat(new URLSearchParams(location.search).get('idle')),IDLE=isNaN(idp)?90:Math.max(10,idp);const isOn=u=>Object.keys(online).some(k=>k.startsWith(u+'_'));
+const idleSec=()=>(Date.now()-lastChg)/1000,lastIdleKeyRef={v:''};
+const idleActor=()=>{const a=S.ph=='decl'?S.ord[S.dc]:S.ph=='play'?S.go[S.tp]:null;return a&&idleSec()>IDLE?a:null};
+const voters=()=>{const ia=idleActor(),base=S.ph=='play'?S.go:S.seats;return base.filter(u=>isOn(u)&&u!==ia)};
+const checkAbort=()=>{if(!S||!S.ab||(S.ph!='decl'&&S.ph!='play')||S.ab.by!==me||abOnce)return;const cn=voters();if(cn.length&&cn.every(u=>S.ab.ok[u])){abOnce=true;setTimeout(doAbort,0)}};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
 if(mySeed!=null){const rf=R('seeds/'+me);set(rf,mySeed);onDisconnect(rf).remove()}
 const liveSeeds=()=>Object.keys(seeds).filter(u=>Object.keys(online).some(k=>k.startsWith(u+'_'))).sort();
 const seedInfo=()=>mySeed!=null?'URLで指定('+mySeed+')':liveSeeds().length?'接続中の他の人が指定('+seeds[liveSeeds()[0]]+')':'自動(開始のたびに乱数)';
@@ -140,7 +144,8 @@ const SPN={0:'松に鶴',1:'松に赤短',4:'梅に鶯',5:'梅に赤短',8:'桜�
 const tip=c=>{const t=ty(c);return (SPN[c]||MN2[c>>2]+'のカス')+' / '+TL[t]+' '+PT[t]+'点'};
 const img=(c,x,a)=>`<img class="cd ${x||''}" src="cards/c${String(c).padStart(2,'0')}.jpg" title="${esc(tip(c))}" alt=""${a||''}>`;
 let selH=null,flipId=0,colId=0,colAt=0;const dlp=parseFloat(new URLSearchParams(location.search).get('delay')),DL=isNaN(dlp)?5:Math.min(60,Math.max(0,dlp));
-setInterval(()=>{const ie=document.getElementById('idle');if(ie){const q=(Date.now()-lastChg)/1000;if(q>IDLE){ie.style.display='';ie.textContent=' 長時間操作なし('+Math.floor(q/60)+'分'+Math.floor(q%60)+'秒)'}else ie.style.display='none'}
+setInterval(()=>{if(S&&S.ab&&(S.ph=='decl'||S.ph=='play')){const k=idleActor()||'';if(k!==lastIdleKeyRef.v){lastIdleKeyRef.v=k;draw()}checkAbort()}
+const ie=document.getElementById('idle');if(ie){const q=(Date.now()-lastChg)/1000;if(q>IDLE){ie.style.display='';ie.textContent=' 長時間操作なし('+Math.floor(q/60)+'分'+Math.floor(q%60)+'秒)'}else ie.style.display='none'}
 const el=document.getElementById('cd');if(el&&colAt)el.textContent=Math.max(0,Math.ceil((colAt-Date.now())/1000))},500);
 const fmt=c=>c>>2;
 const hcommit=(c,hm)=>mut(n=>{const u=n.go[n.tp];n.hands[u]=n.hands[u].filter(x=>x!=c);if(!hm.length)n.field.push(c);n.pend={id:Date.now(),h:c,hm,st:'flip'};n.log.push(T(u)+' '+lab(c)+(hm.length?'でマッチ':'を場へ'))});
@@ -159,7 +164,7 @@ n.tp=(n.tp+1)%n.go.length});
 const ln=s=>esc(s).replace(/\u0001(.*?)\u0002/g,(_,i)=>esc(nm(i)));
 const doAbort=()=>mut(n=>{if(!n.ab)return;n.bal=JSON.parse(JSON.stringify(n.b0||n.bal));n.chg={};n.cmp={};n.pot=0;n.log.push('局を中止しました(ノーゲーム)');n.round=Math.max(0,n.round-1);n.rr=(n.rr||0)+1;n.ab=null;nr(n,n.dealer)});
 function draw(){if(!S)return;
-if(!S.ab)abOnce=false;else if((S.ph=='decl'||S.ph=='play')&&S.ab.by==me&&!abOnce){const cn=S.seats.filter(isOn);if(cn.length&&cn.every(u=>S.ab.ok[u])){abOnce=true;setTimeout(doAbort,0)}}
+if(!S.ab)abOnce=false;else checkAbort();
 const sl=S.slots||[],mine=sl.indexOf(me),my=mine<0?4:mine,inS=mine>=0,mh=(S.hands&&S.hands[me])||[],ph=S.ph,p=S.pend;
 const actor=ph=='decl'?S.ord[S.dc]:ph=='play'?S.go[S.tp]:null,myTurn=actor==me,dealer=S.seats&&S.seats[S.dealer];
 if(!(ph=='play'&&myTurn&&!p))selH=null;
@@ -213,7 +218,7 @@ let o='';if(p&&p.hm&&p.hm[0]===f)o+=`<div class="ov">${img(p.h)}</div>`;if(p&&p.
 return `<div class="fc">${img(f,x,a)}${o}</div>`};
 const gr={};S.field.forEach(f=>(gr[f>>2]=gr[f>>2]||[]).push(f));
 const fl=Object.values(gr).map(g=>g.length>=3?`<div class="gs">${g.map(cardH).join('')}</div>`:g.map(cardH).join('')).join('');
-let abHTML='';if((ph=='decl'||ph=='play')&&S.seats.includes(me)){const ab=S.ab;abHTML=ab?`<div style="margin:4px 0;font-size:12px">${esc(nm(ab.by))}さんが局の中止(ノーゲーム)を提案しました。同意済み: ${S.seats.filter(u=>ab.ok[u]).map(u=>esc(nm(u))).join('、')||'なし'} / 未同意(接続中): ${S.seats.filter(u=>isOn(u)&&!ab.ok[u]).map(u=>esc(nm(u))).join('、')||'なし'} ${!ab.ok[me]?'<button data-a="abokb">同意する</button>':''}${ab.by==me?'<button data-a="abcancel">取り下げ</button>':''}</div>`:`<div style="margin:4px 0"><button data-a="abort" style="font-size:11px;padding:3px 8px">局の中止を提案</button></div>`}
+let abHTML='';if((ph=='decl'||ph=='play')&&S.seats.includes(me)){const ab=S.ab;abHTML=ab?`<div style="margin:4px 0;font-size:12px">${esc(nm(ab.by))}さんが局の中止(ノーゲーム)を提案しました。同意済み: ${S.seats.filter(u=>ab.ok[u]).map(u=>esc(nm(u))).join('、')||'なし'} / 未同意(接続中): ${voters().filter(u=>!ab.ok[u]).map(u=>esc(nm(u))).join('、')||'なし'}${idleActor()?' (長時間操作なしの '+esc(nm(idleActor()))+' さんの同意は不要です)':''} ${!ab.ok[me]?'<button data-a="abokb">同意する</button>':''}${ab.by==me?'<button data-a="abcancel">取り下げ</button>':''}</div>`:`<div style="margin:4px 0"><button data-a="abort" style="font-size:11px;padding:3px 8px">局の中止を提案</button></div>`}
 const canP=ph=='play'&&myTurn&&p&&p.st=='flip',sh=p&&['shown','pickd'].includes(p.st)&&p.d!=null,canS=sh&&p.st=='shown'&&myTurn;
 const pile=`<div class="pile"><div class="stack${canP?' hl':''}"${canP?' data-a="pile"':''}>${bk()}${sh?`<div class="up">${img(p.d,canS?'hl':'',canS?' data-a="shown"':'')}</div>`:''}</div>${S.pot?`<div>降り賃 ${fm(S.pot)}</div>`:''}</div>`;
 const dots=[0,1].map(r=>'<div>'+[0,1,2,3,4,5].map(i=>`<span class="dot${r*6+i<(S.tax||0)?' on':''}"></span>`).join('')+'</div>').join('');
@@ -264,7 +269,7 @@ if(a=='leave2'){mut(n=>{n.lv=(n.lv||[]).concat([me])});dec(false)}
 if(a=='rename'){const t=prompt('表示名を入力',names[me]||'');if(t&&t.trim()){try{localStorage.hhName=t.trim()}catch(e){}set(R('n/'+me),t.trim().slice(0,30))}}
 if(a=='newgame')mut(n=>{const sl=n.slots;Object.keys(n).forEach(k=>delete n[k]);Object.assign(n,D());n.slots=sl});
 if(a=='chat'){const i=document.getElementById('ci'),t=i.value.trim();if(t){C=C.concat([{u:me,t}]).slice(-60);i.value='';draw();set(R('c'),JSON.stringify(C))}}});
-onValue(R('s'),s=>{const sv=s.exists()?s.val():'';if(sv!==lastStr){lastStr=sv;lastChg=Date.now()}S=s.exists()?JSON.parse(s.val()):D();if(!S.slots)S.slots=[null,null,null,null,null,null];draw()});
+onValue(R('s'),s=>{S=s.exists()?JSON.parse(s.val()):D();{const sg=JSON.stringify(Object.assign({},S,{ab:null,log:null}));if(sg!==lastStr){lastStr=sg;lastChg=Date.now()}}if(!S.slots)S.slots=[null,null,null,null,null,null];draw()});
 onValue(R('c'),s=>{C=s.exists()?JSON.parse(s.val()):[];if(S)draw()});
 onValue(R('n'),s=>{names=s.val()||{};if(S)draw()});
 onValue(R('v'),s=>{vers=s.val()||{};if(S)draw()});
