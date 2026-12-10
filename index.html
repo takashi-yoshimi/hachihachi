@@ -69,11 +69,11 @@ const fa=initializeApp(FB),au=getAuth(fa),fdb=getDatabase(fa);
 await signInAnonymously(au);
 const me=au.currentUser.uid,R=p=>ref(fdb,'rooms/'+room+'/'+p);
 set(R('n/'+me),myName.slice(0,30));
-let S=null,C=[],names={},pending=null;const APPV=25;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={},onl=false,lastChg=Date.now(),lastStr='',spv={},abOnce=false;const idp=parseFloat(new URLSearchParams(location.search).get('idle')),IDLE=isNaN(idp)?90:Math.max(10,idp);const isOn=u=>Object.keys(online).some(k=>k.startsWith(u+'_'));
+let S=null,C=[],names={},pending=null;const APPV=26;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={},onl=false,lastChg=Date.now(),lastStr='',spv={},abOnce=false;const idp=parseFloat(new URLSearchParams(location.search).get('idle')),IDLE=isNaN(idp)?90:Math.max(10,idp);const isOn=u=>Object.keys(online).some(k=>k.startsWith(u+'_'));
 const idleSec=()=>(Date.now()-lastChg)/1000,lastIdleKeyRef={v:''};
 const idleActor=()=>{const a=S.ph=='decl'?S.ord[S.dc]:S.ph=='play'?S.go[S.tp]:null;return a&&idleSec()>IDLE?a:null};
 const voters=()=>{const ia=idleActor(),base=S.ph=='play'?S.go:S.seats;return base.filter(u=>isOn(u)&&u!==ia)};
-const checkAbort=()=>{if(!S||!S.ab||(S.ph!='decl'&&S.ph!='play')||S.ab.by!==me||abOnce)return;const cn=voters();if(cn.length&&cn.every(u=>S.ab.ok[u])){abOnce=true;setTimeout(doAbort,0)}};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
+const checkAbort=()=>{if(!S||!S.ab||(S.ph!='decl'&&S.ph!='play')||S.ab.by!==me||abOnce)return;const cn=voters();if(cn.length&&cn.every(u=>S.ab.ok[u])){abOnce=true;setTimeout(S.ab.kind=='end'?doEndGame:doAbort,0)}};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
 if(mySeed!=null){const rf=R('seeds/'+me);set(rf,mySeed);onDisconnect(rf).remove()}
 const liveSeeds=()=>Object.keys(seeds).filter(u=>Object.keys(online).some(k=>k.startsWith(u+'_'))).sort();
 const seedInfo=()=>mySeed!=null?'URLで指定('+mySeed+')':liveSeeds().length?'接続中の他の人が指定('+seeds[liveSeeds()[0]]+')':'自動(開始のたびに乱数)';
@@ -162,6 +162,7 @@ n.dkq={u,names:nms,k:k2};n.log.push(T(u)+' でき役 '+nms.join('+')+' が成立
 if(done){if(dk)endDk(n,dk.u,dk.k1-2,dk.names.join('+'));else settle(n);return}
 n.tp=(n.tp+1)%n.go.length});
 const ln=s=>esc(s).replace(/\u0001(.*?)\u0002/g,(_,i)=>esc(nm(i)));
+const doEndGame=()=>mut(n=>{if(!n.ab)return;n.bal=JSON.parse(JSON.stringify(n.b0||n.bal));n.chg={};n.cmp={};n.pot=0;n.log.push('ゲームを終了しました');n.round=Math.max(0,n.round-1);n.ab=null;n.ph='end'});
 const doAbort=()=>mut(n=>{if(!n.ab)return;n.bal=JSON.parse(JSON.stringify(n.b0||n.bal));n.chg={};n.cmp={};n.pot=0;n.log.push('局を中止しました(ノーゲーム)');n.round=Math.max(0,n.round-1);n.rr=(n.rr||0)+1;n.ab=null;nr(n,n.dealer)});
 function draw(){if(!S)return;
 if(!S.ab)abOnce=false;else checkAbort();
@@ -218,7 +219,7 @@ let o='';if(p&&p.hm&&p.hm[0]===f)o+=`<div class="ov">${img(p.h)}</div>`;if(p&&p.
 return `<div class="fc">${img(f,x,a)}${o}</div>`};
 const gr={};S.field.forEach(f=>(gr[f>>2]=gr[f>>2]||[]).push(f));
 const fl=Object.values(gr).map(g=>g.length>=3?`<div class="gs">${g.map(cardH).join('')}</div>`:g.map(cardH).join('')).join('');
-let abHTML='';if((ph=='decl'||ph=='play')&&S.seats.includes(me)){const ab=S.ab;abHTML=ab?`<div style="margin:4px 0;font-size:12px">${esc(nm(ab.by))}さんが局の中止(ノーゲーム)を提案しました。同意済み: ${S.seats.filter(u=>ab.ok[u]).map(u=>esc(nm(u))).join('、')||'なし'} / 未同意(接続中): ${voters().filter(u=>!ab.ok[u]).map(u=>esc(nm(u))).join('、')||'なし'}${idleActor()?' (長時間操作なしの '+esc(nm(idleActor()))+' さんの同意は不要です)':''} ${!ab.ok[me]?'<button data-a="abokb">同意する</button>':''}${ab.by==me?'<button data-a="abcancel">取り下げ</button>':''}</div>`:`<div style="margin:4px 0"><button data-a="abort" style="font-size:11px;padding:3px 8px">局の中止を提案</button></div>`}
+let abHTML='';if((ph=='decl'||ph=='play')&&S.seats.includes(me)){const ab=S.ab;abHTML=ab?`<div style="margin:4px 0;font-size:12px">${esc(nm(ab.by))}さんが${ab.kind=='end'?'ゲーム全体の終了':'局の中止(ノーゲーム)'}を提案しました。同意済み: ${S.seats.filter(u=>ab.ok[u]).map(u=>esc(nm(u))).join('、')||'なし'} / 未同意(接続中): ${voters().filter(u=>!ab.ok[u]).map(u=>esc(nm(u))).join('、')||'なし'}${idleActor()?' (長時間操作なしの '+esc(nm(idleActor()))+' さんの同意は不要です)':''} ${!ab.ok[me]?'<button data-a="abokb">同意する</button>':''}${ab.by==me?'<button data-a="abcancel">取り下げ</button>':''}</div>`:`<div style="margin:4px 0"><button data-a="abort" style="font-size:11px;padding:3px 8px">局の中止を提案</button> <button data-a="endprop" style="font-size:11px;padding:3px 8px">ゲーム全体の終了を提案</button></div>`}
 const canP=ph=='play'&&myTurn&&p&&p.st=='flip',sh=p&&['shown','pickd'].includes(p.st)&&p.d!=null,canS=sh&&p.st=='shown'&&myTurn;
 const pile=`<div class="pile"><div class="stack${canP?' hl':''}"${canP?' data-a="pile"':''}>${bk()}${sh?`<div class="up">${img(p.d,canS?'hl':'',canS?' data-a="shown"':'')}</div>`:''}</div>${S.pot?`<div>降り賃 ${fm(S.pot)}</div>`:''}</div>`;
 const dots=[0,1].map(r=>'<div>'+[0,1,2,3,4,5].map(i=>`<span class="dot${r*6+i<(S.tax||0)?' on':''}"></span>`).join('')+'</div>').join('');
@@ -260,7 +261,8 @@ if(n.seats.length<2){n.ph='lobby';n.log.push('人数不足のため終了');retu
 if(a=='splitok'){const t=S.tie;if(!t||!t.splitNeeded||t.splitDone||!t.us.includes(me))return;let sm=0,okk=true;t.us.forEach(u=>{const x=parseInt(spv[u]);if(!(x>=0))okk=false;else sm+=x});
 if(!okk||sm!==t.pot){alert('各人の取り分(つ)を入力してください。合計を、降り賃の '+t.pot+'つ にしてください。');return}
 mut(n=>{const t2=n.tie;if(!t2||t2.splitDone)return;const v={};t2.us.forEach(u=>v[u]=parseInt(spv[u]));t2.us.forEach(u=>ad(n,u,v[u],'pot'));t2.split=v;t2.splitDone=true;n.pot=0;tieChk(n)})}
-if(a=='abort')mut(n=>{if(n.ph!='decl'&&n.ph!='play')return;n.ab={by:me,ok:{}};n.ab.ok[me]=true;n.log.push(T(me)+' が局の中止を提案しました')});
+if(a=='abort')mut(n=>{if(n.ph!='decl'&&n.ph!='play')return;n.ab={by:me,ok:{},kind:'abort'};n.ab.ok[me]=true;n.log.push(T(me)+' が局の中止を提案しました')});
+if(a=='endprop')mut(n=>{if(n.ph!='decl'&&n.ph!='play')return;n.ab={by:me,ok:{},kind:'end'};n.ab.ok[me]=true;n.log.push(T(me)+' がゲーム全体の終了を提案しました')});
 if(a=='abokb')mut(n=>{if(n.ab)n.ab.ok[me]=true});
 if(a=='abcancel')mut(n=>{if(n.ab&&n.ab.by==me)n.ab=null});
 if(a=='finish')mut(n=>{if(n.tie&&!n.tie.done)return;n.ph='end'});
