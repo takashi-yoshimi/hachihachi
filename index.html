@@ -69,10 +69,12 @@ const fa=initializeApp(FB),au=getAuth(fa),fdb=getDatabase(fa);
 await signInAnonymously(au);
 const me=au.currentUser.uid,R=p=>ref(fdb,'rooms/'+room+'/'+p);
 set(R('n/'+me),myName.slice(0,30));
-let S=null,C=[],names={},pending=null;const APPV=26;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={},onl=false,lastChg=Date.now(),lastStr='',spv={},abOnce=false;const idp=parseFloat(new URLSearchParams(location.search).get('idle')),IDLE=isNaN(idp)?90:Math.max(10,idp);const isOn=u=>Object.keys(online).some(k=>k.startsWith(u+'_'));
+let S=null,C=[],names={},pending=null;const APPV=27;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={},onl=false,lastChg=Date.now(),lastStr='',spv={},abOnce=false;const idp=parseFloat(new URLSearchParams(location.search).get('idle')),IDLE=isNaN(idp)?90:Math.max(10,idp);const isOn=u=>Object.keys(online).some(k=>k.startsWith(u+'_'));
+const offAt={};let lastOff='',lookId=0;const lkp=parseFloat(new URLSearchParams(location.search).get('look')),LOOK=isNaN(lkp)?20:Math.max(0,Math.min(120,lkp));
+const offline=u=>{if(!onl)return false;if(isOn(u)){delete offAt[u];return false}if(!offAt[u])offAt[u]=Date.now();return Date.now()-offAt[u]>10000};
 const idleSec=()=>(Date.now()-lastChg)/1000,lastIdleKeyRef={v:''};
 const idleActor=()=>{const a=S.ph=='decl'?S.ord[S.dc]:S.ph=='play'?S.go[S.tp]:null;return a&&idleSec()>IDLE?a:null};
-const voters=()=>{const ia=idleActor(),base=S.ph=='play'?S.go:S.seats;return base.filter(u=>isOn(u)&&u!==ia)};
+const voters=()=>{const ia=idleActor(),base=S.ph=='play'?S.go:S.seats;return base.filter(u=>!offline(u)&&u!==ia)};
 const checkAbort=()=>{if(!S||!S.ab||(S.ph!='decl'&&S.ph!='play')||S.ab.by!==me||abOnce)return;const cn=voters();if(cn.length&&cn.every(u=>S.ab.ok[u])){abOnce=true;setTimeout(S.ab.kind=='end'?doEndGame:doAbort,0)}};set(R('v/'+me),APPV);const mySeed=/^\d+$/.test(sdv.trim())?+sdv.trim():null;
 if(mySeed!=null){const rf=R('seeds/'+me);set(rf,mySeed);onDisconnect(rf).remove()}
 const liveSeeds=()=>Object.keys(seeds).filter(u=>Object.keys(online).some(k=>k.startsWith(u+'_'))).sort();
@@ -80,6 +82,7 @@ const seedInfo=()=>mySeed!=null?'URLで指定('+mySeed+')':liveSeeds().length?'�
 const keep=new URLSearchParams(location.search).get('keep')=='1';
 try{const os=await get(R('online'));if(!os.exists()&&!keep){await remove(R('s'));await remove(R('c'))}}catch(e){}
 const onf=R('online/'+me+'_'+Math.random().toString(36).slice(2,8));try{await set(onf,true);onDisconnect(onf).remove()}catch(e){}
+onValue(ref(fdb,'.info/connected'),s=>{if(s.val()===true){set(onf,true).catch(()=>{});onDisconnect(onf).remove();if(mySeed!=null){const rf=R('seeds/'+me);set(rf,mySeed).catch(()=>{});onDisconnect(rf).remove()}}});
 const D=()=>({ph:'lobby',slots:[null,null,null,null,null,null],seats:[],bal:{},round:0,log:[],tax:0});
 const nm=u=>names[u]||'だれか';
 function load(){draw()}
@@ -105,8 +108,8 @@ let up=[...new Set(L.flatMap(x=>x.up))],dn=[...new Set(L.flatMap(x=>x.dn))].filt
 const mid=K.length==6&&ty(O[0])=='H';
 return{up,dn,mid,ctr:mid?O[0]:null}}
 function nr(n,di){let d,f,c,t=0;do{d=sh(ALL,K(n,(n.round+1)*100+t+++(n.rr||0)*10000));f=d.splice(0,6);c={};f.forEach(x=>c[x>>2]=(c[x>>2]||0)+1)}while(Object.values(c).some(v=>v==4));
-n.hands={};n.seats.forEach(u=>n.hands[u]=d.splice(0,7));n.field=f;n.deck=d;n.dealer=di;n.ord=n.seats.map((_,i)=>n.seats[(di+i)%n.seats.length]);n.dc=0;n.go=[];n.pot=0;n.cap={};n.ph='decl';n.round++;n.res=null;n.oya=null;n.pend=null;n.chg={};n.hy={};n.rev={};n.h0={};n.dk=null;n.dkq=null;n.cmp={};n.hd={};n.bo={};n.inq=null;n.tie=null;n.ab=null;n.b0=JSON.parse(JSON.stringify(n.bal||{}));n.log.push('第'+n.round+'局 親:'+T(n.ord[0]))}
-function fin(n){n.bo={};for(let i=n.dc;i<n.ord.length;i++){const u=n.ord[i],y=yaku(n.hands[u]),k=y.reduce((q,x)=>q+x[1],0);if(k){n.bo[u]=k;n.log.push(T(u)+' 手役 '+hyEntries(y,n.hands[u],[],false,false).map(x=>x.txt).join(' + ')+' を行く人が買い取り')}n.deck.push(...n.hands[u]);n.hands[u]=[]}n.dc=n.ord.length;n.deck=sh(n.deck,K(n,n.round*100+90+(n.rr||0)*10000));
+n.hands={};n.seats.forEach(u=>n.hands[u]=d.splice(0,7));n.field=f;n.deck=d;n.dealer=di;n.ord=n.seats.map((_,i)=>n.seats[(di+i)%n.seats.length]);n.dc=0;n.go=[];n.pot=0;n.cap={};n.ph=LOOK>0?'look':'decl';n.lk={};n.lookId=Date.now();n.fh={};n.round++;n.res=null;n.oya=null;n.pend=null;n.chg={};n.hy={};n.rev={};n.h0={};n.dk=null;n.dkq=null;n.cmp={};n.hd={};n.bo={};n.inq=null;n.tie=null;n.ab=null;n.b0=JSON.parse(JSON.stringify(n.bal||{}));n.log.push('第'+n.round+'局 親:'+T(n.ord[0]))}
+function fin(n){n.bo={};for(let i=n.dc;i<n.ord.length;i++){const u=n.ord[i],y=yaku(n.hands[u]),k=y.reduce((q,x)=>q+x[1],0);if(k){n.bo[u]=k;n.log.push(T(u)+' 手役 '+hyEntries(y,n.hands[u],[],false,false).map(x=>x.txt).join(' + ')+' を行く人が買い取り')}n.fh=n.fh||{};n.fh[u]=n.hands[u].slice();n.deck.push(...n.hands[u]);n.hands[u]=[]}n.dc=n.ord.length;n.deck=sh(n.deck,K(n,n.round*100+90+(n.rr||0)*10000));
 if(n.go.length<2){const w=n.go[0];if(w)ad(n,w,n.pot,'pot');n.pot=0;n.ph='res';n.res={none:1,w:w||null};n.nd=w?n.seats.indexOf(w):n.dealer;return}
 n.hy={};n.rev={};n.h0={};n.go.forEach(a=>{n.h0[a]=n.hands[a].slice();const y=yaku(n.hands[a]),k=y.reduce((s,x)=>s+x[1],0);if(k){n.hy[a]=y;n.rev[a]=layout(n.hands[a]);n.log.push(T(a)+' 手役 '+y.map(x=>x[0]).join('+')+' '+k+'貫')}});n.ph='play';n.tp=0}
 const TRI=['三本','立て三','二三本','二二三','四三'],NUk=['カラス','十べ','丹べ','赤'];
@@ -136,7 +139,7 @@ if(ws.length>2&&n.pot>0){n.tie={us:ws,nd:null,tx:null,done:false,splitNeeded:tru
 else if(ws.length>1){ws.forEach(u=>ad(n,u,n.pot/ws.length,'pot'));n.pot=0;n.tie={us:ws,nd:null,tx:null,done:false,splitNeeded:false,splitDone:true};n.nd=n.seats.indexOf(ws[0])}
 else{ad(n,w,n.pot,'pot');ad(n,w,-1,'tax');n.tax=(n.tax||0)+1;n.pot=0;n.nd=n.seats.indexOf(w)}
 n.ph='res';n.ab=null;n.res={p,w,ws,rev:rev<0}}
-const dec=go=>mut(n=>{const u=n.ord[n.dc];if(go)n.go.push(u);else{const f=24*(n.dc+1);ad(n,u,-f,'fee');n.pot+=f;n.deck.push(...n.hands[u]);n.hands[u]=[]}
+const dec=go=>mut(n=>{const u=n.ord[n.dc];if(go)n.go.push(u);else{const f=24*(n.dc+1);ad(n,u,-f,'fee');n.pot+=f;n.fh=n.fh||{};n.fh[u]=n.hands[u].slice();n.deck.push(...n.hands[u]);n.hands[u]=[]}
 n.log.push(T(u)+(go?' 行く':' 降りる'));n.inq=null;n.dc++;if(n.go.length==3||n.dc>=n.ord.length)fin(n)});
 
 const MN2=['松','梅','桜','藤','菖蒲','牡丹','萩','芒','菊','紅葉','柳','桐'];
@@ -144,7 +147,8 @@ const SPN={0:'松に鶴',1:'松に赤短',4:'梅に鶯',5:'梅に赤短',8:'桜�
 const tip=c=>{const t=ty(c);return (SPN[c]||MN2[c>>2]+'のカス')+' / '+TL[t]+' '+PT[t]+'点'};
 const img=(c,x,a)=>`<img class="cd ${x||''}" src="cards/c${String(c).padStart(2,'0')}.jpg" title="${esc(tip(c))}" alt=""${a||''}>`;
 let selH=null,flipId=0,colId=0,colAt=0;const dlp=parseFloat(new URLSearchParams(location.search).get('delay')),DL=isNaN(dlp)?5:Math.min(60,Math.max(0,dlp));
-setInterval(()=>{if(S&&S.ab&&(S.ph=='decl'||S.ph=='play')){const k=idleActor()||'';if(k!==lastIdleKeyRef.v){lastIdleKeyRef.v=k;draw()}checkAbort()}
+setInterval(()=>{if(S&&S.seats){const ok=S.seats.filter(offline).join(',');if(ok!==lastOff){lastOff=ok;draw()}}
+if(S&&S.ab&&(S.ph=='decl'||S.ph=='play')){const k=idleActor()||'';if(k!==lastIdleKeyRef.v){lastIdleKeyRef.v=k;draw()}checkAbort()}
 const ie=document.getElementById('idle');if(ie){const q=(Date.now()-lastChg)/1000;if(q>IDLE){ie.style.display='';ie.textContent=' 長時間操作なし('+Math.floor(q/60)+'分'+Math.floor(q%60)+'秒)'}else ie.style.display='none'}
 const el=document.getElementById('cd');if(el&&colAt)el.textContent=Math.max(0,Math.ceil((colAt-Date.now())/1000))},500);
 const fmt=c=>c>>2;
@@ -171,6 +175,7 @@ const actor=ph=='decl'?S.ord[S.dc]:ph=='play'?S.go[S.tp]:null,myTurn=actor==me,d
 if(!(ph=='play'&&myTurn&&!p))selH=null;
 const mt=selH!=null?S.field.filter(f=>f>>2==selH>>2):[],so=a=>a.slice().sort((x,y)=>x-y),ORD=['一人目','二人目','三人目'];
 const bk=x=>`<div class="cd bk ${x||''}"></div>`;
+const dealt=()=>{const fc=S.fh&&S.fh[me];if(!fc||(S.hands&&S.hands[me]||[]).length||!['decl','play','res'].includes(ph))return '';const en=hyEntries(yaku(fc),fc,[],false,false);return `<div style="margin-top:4px;font-size:12px">配られた手札(降りたため使われません) 手役: ${en.length?en.map(x=>x.txt).join(' + '):'なし'}</div><div class="hand">${so(fc).map(c=>img(c,'o')).join('')}</div>`};
 const hrow=u=>{const hd=(S.hands&&S.hands[u])||[];if(!hd.length)return '';
 if(u==me){const can=ph=='play'&&myTurn&&!p&&!S.dkq;const ru=new Set(((S.rev&&S.rev[me])||{}).up||[]),dnS=new Set(((S.rev&&S.rev[me])||{}).dn||[]),g1=so(hd.filter(c=>ru.has(c))).concat(so(hd.filter(c=>dnS.has(c)&&!ru.has(c)))),ordH=g1.concat(so(hd.filter(c=>!ru.has(c)&&!dnS.has(c)))),gl=g1.length;return `<div class="hand">${ordH.map((c,ix)=>{const has=can&&S.field.some(f=>f>>2==c>>2),im=img(c,c===selH?'sel':has?'hl':'',can?` data-a="hand" data-c="${c}"`:'');const cd=ru.has(c)?`<div class="rv m">${im}</div>`:im;return (ix==gl&&gl>0?'<div style="flex:0 0 10px"></div>':'')+cd}).join('')}</div>`}
 const rv=(S.rev&&S.rev[u])||{up:[],dn:[]},up=so(hd.filter(c=>rv.up.includes(c))),dn=hd.filter(c=>rv.dn.includes(c)),rest=hd.length-up.length-dn.length;
@@ -178,19 +183,19 @@ const op=c=>img(c,'o'),ku=up.filter(c=>c!==rv.ctr),hf=Math.ceil(ku.length/2),dd=
 return `<div class="hand">${rv.mid?ku.slice(0,hf).map(op).join('')+ct+ku.slice(hf).map(op).join(''):up.map(op).join('')+dd}${Array.from({length:rest},()=>bk('o')).join('')}</div>`};
 const box=u=>{const isMe=u==me,cp=so((S.cap&&S.cap[u])||[]),hy=S.hy&&S.hy[u],gi=S.go?S.go.indexOf(u):-1;
 let h=`<div class="seat${u==actor?' turn':''}"><b>${esc(nm(u))}</b>${isMe?'(あなた)':''}${u==dealer&&ph!='lobby'?'<span class="oyam">親</span>':''}`;
-if(onl&&S.seats.includes(u)&&!isOn(u))h+=' <span style="background:#888;color:#fff;border-radius:3px;padding:0 5px;font-size:11px">接続なし</span>';
+if(S.seats.includes(u)&&offline(u))h+=' <span style="background:#888;color:#fff;border-radius:3px;padding:0 5px;font-size:11px">接続なし</span>';
 if(u==actor)h+=' <span id="idle" style="display:none;color:#c60;font-weight:bold"></span>';
 if(gi>=0&&['decl','play','res'].includes(ph))h+=`<span class="ord">${ORD[gi]}</span>`;
 if(hy){const en=(ph=='res'&&S.hd&&S.hd[u])||hyEntries(hy,(S.h0&&S.h0[u])||[],cp,false,false);h+=` <span class="hyn">${en.map(x=>x.txt).join(' + ')}</span>`}
 if(S.bal&&S.bal[u]!=null)h+=`<br>持ち ${fm(S.bal[u])}`;
 if(S.ord&&['decl','play','res'].includes(ph)&&gi<0&&S.ord.indexOf(u)<S.dc)h+=' 降りた';
 if(ph=='lobby'&&isMe)h+=`<br><button data-a="leave">席を立つ</button>`;
-if(isMe&&ph=='decl'){const y=yaku(mh);if(y.length)h+=`<br><span class="hyn">手役: ${hyEntries(y,mh,[],false,false).map(x=>x.txt).join(' + ')}</span>`;
+if(isMe&&(ph=='decl'||ph=='look')){const y=yaku(mh);if(y.length)h+=`<br><span class="hyn">手役: ${hyEntries(y,mh,[],false,false).map(x=>x.txt).join(' + ')}</span>`;
 if(myTurn){const third=S.go.length==2&&S.dc<S.ord.length-1,iq=third&&S.inq,sm=iq?S.inq.reduce((q,x)=>q+x.k,0):0;
 h+=`<div><button data-a="go">行く</button><button data-a="drop">降りる(降り賃 ${2*(S.dc+1)}貫)</button><button data-a="leave2">ゲームから抜ける</button>${third&&!S.inq?'<button data-a="inq">後の順番の人に手役を尋ねる</button>':''}</div>`;
 if(iq)h+=`<div>後の順番の人の手役: ${S.inq.map(x=>esc(nm(x.u))+' '+(x.k?x.k+'貫':'なし')).join(' / ')}${sm?' → 行くと、行く3人がそれぞれ、その手役を買い取ります':''}</div>`}}
 if(S.dk&&S.dk.u==u)h+=' <span class="ord" style="background:#c60">でき役継続中</span>';
-h+=hrow(u);
+h+=hrow(u);if(isMe)h+=dealt();
 if(cp.length)h+=`<div class="row" style="margin-top:4px">${cp.map(c=>img(c,'s')).join('')}</div>`;
 return h+'</div>'};
 const seat=q=>{const s=(q+my-4+12)%6,u=sl[s];
@@ -199,6 +204,7 @@ return box(u)};
 let F='';
 if(ph=='lobby'){F=`<div class="msg">着席して、2人以上そろったら「開始」を押してください</div><button data-a="start"${sl.filter(Boolean).length<2||!inS?' disabled':''}>開始</button><div style="opacity:.7;font-size:12px;margin-top:4px">seed: ${seedInfo()}</div>`}
 else if(ph=='oya'){F=`<div class="msg">親決め</div><div class="row">${S.seats.map(u=>`<div style="text-align:center">${img(S.oya[u])}<div>${esc(nm(u))}${u==dealer?'<span class="oyam">親</span>':''}</div></div>`).join('')}</div><button data-a="deal">配札する</button>`}
+else if(ph=='look'){const lk=S.lk||{};F=`<div class="msg">手札を確認してください。全員が確認するか、${LOOK}秒たつと、宣言に進みます。</div>${inS?(lk[me]?'<div>確認済みです。ほかの人を待っています。</div>':'<button data-a="lookok">確認しました</button>'):''}<div style="margin-top:6px;font-size:12px">確認済み: ${S.seats.filter(u=>lk[u]).map(u=>esc(nm(u))).join('、')||'なし'}</div>`}
 else if(ph=='end'){F=`<div class="msg">ゲーム終了(${S.round}局)</div><table class="rs"><tr><th>名前</th><th>残額</th><th>勝ち分(端数切り上げ)</th></tr>${S.seats.map(u=>{const d=Math.ceil(((S.bal[u]||0)-60)/12);return `<tr><td>${esc(nm(u))}</td><td>${fm(S.bal[u]||0)}</td><td>${d>0?'+':''}${d}貫</td></tr>`}).join('')}</table><button data-a="newgame">新しいゲーム</button>`}
 else{let m='';
 if(ph=='decl')m=`宣言中: ${esc(nm(actor))}`;
@@ -229,11 +235,12 @@ const od=sl.filter(Boolean).filter(u=>vers[u]!==APPV);
 let h='<h1>八八</h1>'+(od.length?'<div class="box" style="background:#fdd;color:#900">版が異なる人がいます: '+od.map(u=>esc(nm(u))).join(', ')+' → そのブラウザで Ctrl+F5(強制再読み込み)をしてください</div>':'');
 if(playing){const gp=S.go,i=gp.indexOf(me),n3=gp.length;
 const oth=i<0?gp.slice().reverse():(n3==3?[gp[(i+2)%3],gp[(i+1)%3]]:gp.filter(u=>u!=me));
-h+=`<div class="top">${oth.map(box).join('')}</div><div class="field">${F}</div>`+(i>=0?box(me):`<div class="seat">見学中: ${esc(nm(me))}</div>`)}
+h+=`<div class="top">${oth.map(box).join('')}</div><div class="field">${F}</div>`+(i>=0?box(me):`<div class="seat">見学中: ${esc(nm(me))}${dealt()}</div>`)}
 else h+='<div class="tbl">'+[0,1,2].map(seat).join('')+`<div class="field">${F}</div>`+[5,4,3].map(seat).join('')+'</div>';
 h+='<div class="box"><div class="chat">'+C.slice(-30).map(m=>`<div><b>${esc(nm(m.u))}</b>: ${esc(m.t)}</div>`).join('')+'</div><input id="ci" maxlength="120" placeholder="発言"><button data-a="chat">送信</button></div>';
 h+='<div class="box log">'+(S.log||[]).slice(-8).map(l=>'<div>'+ln(l)+'</div>').join('')+'</div>';
 const ci=document.getElementById('ci'),v=ci?ci.value:'';h+=`<div style="opacity:.8;text-align:right"><button data-a="rename" style="padding:2px 8px;font-size:11px">名前変更</button> 版 ${APPV}${S.seed!=null?' / seed '+S.seed+' / 第'+S.round+'局':''}</div>`;app.innerHTML=h;if(v)document.getElementById('ci').value=v;
+if(ph=='look'&&S.lookId&&lookId!==S.lookId){lookId=S.lookId;setTimeout(()=>{if(S&&S.ph=='look'&&S.lookId===lookId)mut(n=>{if(n.ph=='look')n.ph='decl'})},LOOK*1000)}
 if(ph=='play'&&p&&p.st=='collect'&&myTurn&&colId!=p.id){colId=p.id;colAt=Date.now()+DL*1000;setTimeout(()=>{if(S&&S.pend&&S.pend.id==p.id&&S.pend.st=='collect')collect()},DL*1000)}}
 
 document.addEventListener('input',e=>{const id=e.target.id||'';if(id.startsWith('sp_')){spv[id.slice(3)]=e.target.value;const t=S&&S.tie;if(t){const sm=t.us.reduce((q,u)=>q+(parseInt(spv[u])||0),0),el=document.getElementById('spsum');if(el)el.textContent='合計 '+sm+' / '+t.pot+'つ'}}});
@@ -251,6 +258,7 @@ if(a=='discard'){const h=selH;selH=null;hcommit(h,[])}
 if(a=='fpick'){const M=S.field.filter(f=>f>>2==selH>>2),h=selH;selH=null;hcommit(h,M.length==2?[c]:M)}
 if(a=='dpick')mut(n=>{n.pend.dm=[c];n.pend.st='collect';delete n.pend.cand});
 if(a=='collect')collect();
+if(a=='lookok')mut(n=>{if(n.ph!='look')return;n.lk[me]=true;if(n.seats.filter(u=>!offline(u)).every(u=>n.lk[u]))n.ph='decl'});
 if(a=='inq')mut(n=>{if(n.ph!='decl'||n.ord[n.dc]!=me||n.go.length!=2)return;n.inq=n.ord.slice(n.dc+1).map(u=>({u,k:yaku(n.hands[u]||[]).reduce((q,x)=>q+x[1],0)}));n.log.push(T(me)+' が後の順番の人に手役を尋ねました')});
 if(a=='dkend')mut(n=>{const q=n.dkq;if(!q)return;endDk(n,q.u,q.k,q.names.join('+'))});
 if(a=='dkcont')mut(n=>{const q=n.dkq;if(!q)return;n.dk={u:q.u,k1:q.k,names:q.names};n.dkq=null;n.log.push(T(q.u)+' 続行を選択');n.tp=(n.tp+1)%n.go.length});
