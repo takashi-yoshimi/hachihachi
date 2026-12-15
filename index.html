@@ -69,7 +69,7 @@ const fa=initializeApp(FB),au=getAuth(fa),fdb=getDatabase(fa);
 await signInAnonymously(au);
 const me=au.currentUser.uid,R=p=>ref(fdb,'rooms/'+room+'/'+p);
 set(R('n/'+me),myName.slice(0,30));
-let S=null,C=[],names={},pending=null;const APPV=27;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={},onl=false,lastChg=Date.now(),lastStr='',spv={},abOnce=false;const idp=parseFloat(new URLSearchParams(location.search).get('idle')),IDLE=isNaN(idp)?90:Math.max(10,idp);const isOn=u=>Object.keys(online).some(k=>k.startsWith(u+'_'));
+let S=null,C=[],names={},pending=null;const APPV=28;let sdv=new URLSearchParams(location.search).get('seed')||'';let vers={},seeds={},online={},onl=false,lastChg=Date.now(),lastStr='',spv={},abOnce=false;const idp=parseFloat(new URLSearchParams(location.search).get('idle')),IDLE=isNaN(idp)?90:Math.max(10,idp);const isOn=u=>Object.keys(online).some(k=>k.startsWith(u+'_'));
 const offAt={};let lastOff='',lookId=0;const lkp=parseFloat(new URLSearchParams(location.search).get('look')),LOOK=isNaN(lkp)?20:Math.max(0,Math.min(120,lkp));
 const offline=u=>{if(!onl)return false;if(isOn(u)){delete offAt[u];return false}if(!offAt[u])offAt[u]=Date.now();return Date.now()-offAt[u]>10000};
 const idleSec=()=>(Date.now()-lastChg)/1000,lastIdleKeyRef={v:''};
@@ -174,6 +174,7 @@ const sl=S.slots||[],mine=sl.indexOf(me),my=mine<0?4:mine,inS=mine>=0,mh=(S.hand
 const actor=ph=='decl'?S.ord[S.dc]:ph=='play'?S.go[S.tp]:null,myTurn=actor==me,dealer=S.seats&&S.seats[S.dealer];
 if(!(ph=='play'&&myTurn&&!p))selH=null;
 const mt=selH!=null?S.field.filter(f=>f>>2==selH>>2):[],so=a=>a.slice().sort((x,y)=>x-y),ORD=['一人目','二人目','三人目'];
+const lt=(ph=='decl'&&myTurn&&S.go.length==2&&S.dc<S.ord.length-1)?S.ord.slice(S.dc+1).map(x=>({u:x,k:yaku((S.hands&&S.hands[x])||[]).reduce((q,y)=>q+y[1],0)})):null,sm=lt?lt.reduce((q,x)=>q+x.k,0):0;
 const bk=x=>`<div class="cd bk ${x||''}"></div>`;
 const dealt=()=>{const fc=S.fh&&S.fh[me];if(!fc||(S.hands&&S.hands[me]||[]).length||!['decl','play','res'].includes(ph))return '';const en=hyEntries(yaku(fc),fc,[],false,false);return `<div style="margin-top:4px;font-size:12px">配られた手札(降りたため使われません) 手役: ${en.length?en.map(x=>x.txt).join(' + '):'なし'}</div><div class="hand">${so(fc).map(c=>img(c,'o')).join('')}</div>`};
 const hrow=u=>{const hd=(S.hands&&S.hands[u])||[];if(!hd.length)return '';
@@ -191,9 +192,7 @@ if(S.bal&&S.bal[u]!=null)h+=`<br>持ち ${fm(S.bal[u])}`;
 if(S.ord&&['decl','play','res'].includes(ph)&&gi<0&&S.ord.indexOf(u)<S.dc)h+=' 降りた';
 if(ph=='lobby'&&isMe)h+=`<br><button data-a="leave">席を立つ</button>`;
 if(isMe&&(ph=='decl'||ph=='look')){const y=yaku(mh);if(y.length)h+=`<br><span class="hyn">手役: ${hyEntries(y,mh,[],false,false).map(x=>x.txt).join(' + ')}</span>`;
-if(myTurn){const third=S.go.length==2&&S.dc<S.ord.length-1,iq=third&&S.inq,sm=iq?S.inq.reduce((q,x)=>q+x.k,0):0;
-h+=`<div><button data-a="go">行く</button><button data-a="drop">降りる(降り賃 ${2*(S.dc+1)}貫)</button><button data-a="leave2">ゲームから抜ける</button>${third&&!S.inq?'<button data-a="inq">後の順番の人に手役を尋ねる</button>':''}</div>`;
-if(iq)h+=`<div>後の順番の人の手役: ${S.inq.map(x=>esc(nm(x.u))+' '+(x.k?x.k+'貫':'なし')).join(' / ')}${sm?' → 行くと、行く3人がそれぞれ、その手役を買い取ります':''}</div>`}}
+if(myTurn){h+=`<div><button data-a="go">${lt&&sm?'手役を購入して行く':'行く'}</button><button data-a="drop">降りる(降り賃 ${2*(S.dc+1)}貫)</button><button data-a="leave2">ゲームから抜ける</button></div>`}}
 if(S.dk&&S.dk.u==u)h+=' <span class="ord" style="background:#c60">でき役継続中</span>';
 h+=hrow(u);if(isMe)h+=dealt();
 if(cp.length)h+=`<div class="row" style="margin-top:4px">${cp.map(c=>img(c,'s')).join('')}</div>`;
@@ -207,7 +206,7 @@ else if(ph=='oya'){F=`<div class="msg">親決め</div><div class="row">${S.seats
 else if(ph=='look'){const lk=S.lk||{};F=`<div class="msg">手札を確認してください。全員が確認するか、${LOOK}秒たつと、宣言に進みます。</div>${inS?(lk[me]?'<div>確認済みです。ほかの人を待っています。</div>':'<button data-a="lookok">確認しました</button>'):''}<div style="margin-top:6px;font-size:12px">確認済み: ${S.seats.filter(u=>lk[u]).map(u=>esc(nm(u))).join('、')||'なし'}</div>`}
 else if(ph=='end'){F=`<div class="msg">ゲーム終了(${S.round}局)</div><table class="rs"><tr><th>名前</th><th>残額</th><th>勝ち分(端数切り上げ)</th></tr>${S.seats.map(u=>{const d=Math.ceil(((S.bal[u]||0)-60)/12);return `<tr><td>${esc(nm(u))}</td><td>${fm(S.bal[u]||0)}</td><td>${d>0?'+':''}${d}貫</td></tr>`}).join('')}</table><button data-a="newgame">新しいゲーム</button>`}
 else{let m='';
-if(ph=='decl')m=`宣言中: ${esc(nm(actor))}`;
+if(ph=='decl')m=`宣言中: ${esc(nm(actor))}`+(lt?`<div style="margin:6px 0;font-weight:normal">後の順番の人の手役: ${lt.map(x=>x.k?`<span style="color:#d00;font-weight:bold">${esc(nm(x.u))} ${x.k}貫</span>`:`${esc(nm(x.u))} 手役なし`).join(' / ')}${sm?`<br><span style="color:#d00">「手役を購入して行く」を選ぶと、行く3人が、それぞれ ${sm}貫を払って、手役を買い取ります</span>`:''}</div>`:'');
 else if(ph=='play'){if(S.dkq)m=myTurn?`でき役 ${S.dkq.names.join('+')}(${S.dkq.k}貫)が成立しました <button data-a="dkend">終了</button><button data-a="dkcont">続行(${S.dkq.k-2}貫に減額)</button>`:`${esc(nm(actor))} さんができ役を成立させました`;else if(!myTurn)m=`${esc(nm(actor))} さんの番です`;
 else if(!p)m=selH==null?'手札を1枚選んでください':(mt.length?'マッチする場札を選んでください':'マッチする札がありません <button data-a="discard">捨てる</button><button data-a="cancel">キャンセル</button>');
 else if(p.st=='flip')m='山札をクリックしてめくってください';else if(p.st=='shown')m='めくった札をクリックしてください';else if(p.st=='pickd')m='どちらかを選んでください';else if(p.st=='collect')m=`<span id="cd">${DL}</span>秒後に自動で回収します <button data-a="collect">今すぐ回収</button>`}
